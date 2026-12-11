@@ -1,8 +1,12 @@
+
 package com.lt.mediaplayer;
 
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -11,148 +15,270 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.annotation.Nullable;
+
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
 
-public class MainActivity extends AppCompatActivity {
-    private static final int PICK_MEDIA = 4102;
+public class MainActivity extends Activity {
+
     private ExoPlayer player;
     private PlayerView playerView;
-    private TextView status;
+    private TextView statusText;
+    private TextView titleText;
+
+    private final int BG = Color.rgb(12, 18, 32);
+    private final int PANEL = Color.rgb(24, 34, 54);
+    private final int CYAN = Color.rgb(0, 210, 230);
+    private final int WHITE = Color.WHITE;
+
+    private static final int PICK_MEDIA = 101;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        buildScreen();
-        initializePlayer();
-        handleIncomingIntent(getIntent());
+
+        createPlayer();
+        createInterface();
+        handleIntent(getIntent());
     }
 
-    private void buildScreen() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(20), dp(16), dp(16));
-        root.setBackgroundColor(0xFF101525);
-
-        TextView title = new TextView(this);
-        title.setText("LT Media Player");
-        title.setTextColor(0xFF00E5FF);
-        title.setTextSize(25);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, dp(18));
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
-
-        status = new TextView(this);
-        status.setText("वीडियो या म्यूजिक चुनें");
-        status.setTextColor(0xFFFFFFFF);
-        status.setTextSize(16);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 0, 0, dp(12));
-        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
-
-        playerView = new PlayerView(this);
-        playerView.setUseController(true);
-        root.addView(playerView, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-        Button choose = new Button(this);
-        choose.setText("फोन से वीडियो / म्यूजिक चुनें");
-        choose.setOnClickListener(v -> openPicker());
-        root.addView(choose, new LinearLayout.LayoutParams(-1, -2));
-
-        setContentView(root);
-    }
-
-    private void initializePlayer() {
+    private void createPlayer() {
         player = new ExoPlayer.Builder(this).build();
-        playerView.setPlayer(player);
         player.addListener(new Player.Listener() {
             @Override
-            public void onPlaybackStateChanged(int playbackState) {
-                if (playbackState == Player.STATE_READY) {
-                    status.setText("चलाने के लिए तैयार");
-                } else if (playbackState == Player.STATE_ENDED) {
-                    status.setText("प्लेबैक समाप्त");
+            public void onIsPlayingChanged(boolean isPlaying) {
+                if (statusText != null) {
+                    statusText.setText(
+                        isPlaying ? "NOW PLAYING" : "PLAYER READY"
+                    );
                 }
             }
 
             @Override
-            public void onPlayerError(androidx.media3.common.PlaybackException error) {
-                status.setText("यह मीडिया फॉर्मेट समर्थित नहीं हो सकता");
-                Toast.makeText(MainActivity.this, "फाइल नहीं चल सकी", Toast.LENGTH_LONG).show();
+            public void onPlaybackStateChanged(int state) {
+                if (statusText == null) return;
+
+                if (state == Player.STATE_BUFFERING) {
+                    statusText.setText("LOADING MEDIA...");
+                } else if (state == Player.STATE_ENDED) {
+                    statusText.setText("PLAYBACK COMPLETED");
+                }
             }
         });
     }
 
-    private void openPicker() {
+    private void createInterface() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(16), dp(18), dp(16), dp(12));
+
+        setContentView(root);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.VERTICAL);
+        root.addView(header);
+
+        TextView appName = new TextView(this);
+        appName.setText("LT MEDIA PLAYER");
+        appName.setTextColor(CYAN);
+        appName.setTextSize(23);
+        appName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        header.addView(appName);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("YOUR MUSIC. YOUR VIDEOS.");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setTextSize(11);
+        subtitle.setPadding(0, dp(5), 0, dp(12));
+        header.addView(subtitle);
+
+        View line = new View(this);
+        line.setBackgroundColor(PANEL);
+        root.addView(line, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+        ));
+
+        titleText = new TextView(this);
+        titleText.setText("No media selected");
+        titleText.setTextColor(WHITE);
+        titleText.setTextSize(16);
+        titleText.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        titleText.setPadding(0, dp(15), 0, dp(5));
+        root.addView(titleText);
+
+        statusText = new TextView(this);
+        statusText.setText("PLAYER READY");
+        statusText.setTextColor(CYAN);
+        statusText.setTextSize(11);
+        statusText.setPadding(0, 0, 0, dp(12));
+        root.addView(statusText);
+
+        playerView = new PlayerView(this);
+        playerView.setPlayer(player);
+        playerView.setUseController(true);
+        playerView.setControllerAutoShow(true);
+        playerView.setShowBuffering(
+            PlayerView.SHOW_BUFFERING_WHEN_PLAYING
+        );
+        playerView.setBackgroundColor(Color.BLACK);
+
+        LinearLayout.LayoutParams videoParams =
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            );
+        videoParams.setMargins(0, dp(5), 0, dp(14));
+        root.addView(playerView, videoParams);
+
+        Button openButton = makeButton("＋  OPEN MEDIA FILE", CYAN, BG);
+        root.addView(openButton);
+        openButton.setOnClickListener(v -> openMediaPicker());
+
+        Button playButton = makeButton("PLAY / PAUSE", PANEL, WHITE);
+        LinearLayout.LayoutParams playParams =
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            );
+        playParams.setMargins(0, dp(9), 0, 0);
+        root.addView(playButton, playParams);
+
+        playButton.setOnClickListener(v -> {
+            if (player == null) return;
+
+            if (player.isPlaying()) {
+                player.pause();
+            } else if (player.getMediaItemCount() > 0) {
+                player.play();
+            } else {
+                openMediaPicker();
+            }
+        });
+
+        TextView footer = new TextView(this);
+        footer.setText("LT MEDIA PLAYER  •  AUDIO & VIDEO");
+        footer.setTextColor(Color.GRAY);
+        footer.setTextSize(10);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(14), 0, dp(3));
+        root.addView(footer);
+    }
+
+    private Button makeButton(String text, int background, int foreground) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextColor(foreground);
+        button.setTextSize(13);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setAllCaps(false);
+
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(background);
+        shape.setCornerRadius(dp(12));
+        button.setBackground(shape);
+
+        return button;
+    }
+
+    private void openMediaPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "audio/*"});
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+            "video/*",
+            "audio/*"
+        });
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+
         startActivityForResult(intent, PICK_MEDIA);
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    protected void onActivityResult(
+        int requestCode, int resultCode, @Nullable Intent data
+    ) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == PICK_MEDIA && resultCode == Activity.RESULT_OK && data != null) {
+
+        if (requestCode == PICK_MEDIA &&
+            resultCode == RESULT_OK &&
+            data != null &&
+            data.getData() != null) {
+
             Uri uri = data.getData();
-            if (uri != null) {
-                try {
-                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } catch (Exception ignored) { }
-                playUri(uri);
-            }
-        }
-    }
 
-    private void handleIncomingIntent(Intent intent) {
-        if (intent == null) return;
-        Uri uri = intent.getData();
-        if (uri == null && Intent.ACTION_SEND.equals(intent.getAction())) {
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                uri = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class);
-            } else {
-                //noinspection deprecation
-                uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            }
-        }
-        if (uri != null) {
             try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } catch (Exception ignored) { }
-            playUri(uri);
+                getContentResolver().takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                );
+            } catch (Exception ignored) {
+            }
+
+            playMedia(uri);
         }
     }
 
-    private void playUri(Uri uri) {
-        if (player == null) return;
-        status.setText("मीडिया लोड हो रहा है…");
-        player.setMediaItem(MediaItem.fromUri(uri));
-        player.prepare();
-        player.play();
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+
+        Uri uri = null;
+        String action = intent.getAction();
+
+        if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+        } else if (Intent.ACTION_SEND.equals(action)) {
+            uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        }
+
+        if (uri != null) {
+            playMedia(uri);
+        }
+    }
+
+    private void playMedia(Uri uri) {
+        try {
+            MediaItem item = MediaItem.fromUri(uri);
+
+            player.setMediaItem(item);
+            player.prepare();
+            player.play();
+
+            titleText.setText("Media is ready");
+            statusText.setText("NOW PLAYING");
+
+        } catch (Exception e) {
+            Toast.makeText(
+                this,
+                "Cannot open this media file",
+                Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleIncomingIntent(intent);
+        handleIntent(intent);
     }
 
     private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        return (int) (value * getResources()
+            .getDisplayMetrics().density + 0.5f);
     }
 
     @Override
     protected void onDestroy() {
+        if (playerView != null) {
+            playerView.setPlayer(null);
+        }
+
         if (player != null) {
             player.release();
             player = null;
         }
+
         super.onDestroy();
     }
 }
